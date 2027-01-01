@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"></head><body>
+<script>
+fetch("Anak_Selatan.html").then(r=>r.text()).then(t=>{
+  t=t.replace("</body>",'<script src="npc.js"><\/script></body>');
+  document.open();document.write(t);document.close();
+});
+</script>
+</body></html>
