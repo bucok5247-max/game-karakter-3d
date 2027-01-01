@@ -1,14 +1,14 @@
 (function(){
-var files=["man-in-polo-shirt.glb","man-with-backpack.glb","older-man-in-cardigan.glb","woman-in-denim-jacket.glb","woman-in-tracksuit.glb"];
-var models=[],mixers=[],last=performance.now(),counter=0,playerMarked=false;
+var files=["man-in-polo-shirt.glb","man-with-backpack.glb","older-man-in-cardigan.glb","woman-in-tracksuit.glb"];
+var models=[],mixers=[],last=performance.now(),counter=0,playerMarked=false,candCount=0;
 var credit=document.createElement("div");
-credit.textContent="NPC models: vinish.dev (CC BY 4.0)";
-credit.style.cssText="position:fixed;right:8px;bottom:8px;font-size:10px;color:#fff;opacity:.7;z-index:99;pointer-events:none";
+credit.textContent="NPC: loading...";
+credit.style.cssText="position:fixed;right:8px;bottom:8px;font-size:11px;color:#fff;background:rgba(0,0,0,.5);padding:2px 6px;z-index:99;pointer-events:none";
 document.body.appendChild(credit);
 function loadScript(src,cb){var s=document.createElement("script");s.src=src;s.onload=cb;document.head.appendChild(s)}
 loadScript("https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js",function(){
  var loader=new THREE.GLTFLoader();
- files.forEach(function(f,i){loader.load(f,function(g){models[i]=g})});
+ files.forEach(function(f,i){loader.load(f,function(g){models[i]=g},undefined,function(){models[i]=null})});
 });
 var sceneRef=null,camRef=null;
 var origRender=THREE.WebGLRenderer.prototype.render;
@@ -46,19 +46,26 @@ function attach(g){
  var walk=find("walk"),idle=find("idle")||walk,run=find("run")||walk;
  if(walk)walk.play();
  mixers.push({group:g,clone:clone,mixer:mixer,walk:walk,idle:idle,run:run,current:walk,prev:null});
- credit.textContent="NPC models: vinish.dev (CC BY 4.0) | terpasang: "+mixers.length;
 }
 function humanSized(o){
- if(!o.isGroup||o.children.length<3)return false;
+ if(!o.isGroup||o.children.length<2)return false;
  var box=new THREE.Box3().setFromObject(o);
  var sx=box.max.x-box.min.x,sy=box.max.y-box.min.y,sz=box.max.z-box.min.z;
- return sy>1.2&&sy<2.5&&sx<1.5&&sz<1.5&&box.min.y>-1&&box.min.y<1;
+ return sy>1.0&&sy<2.8&&sx<2&&sz<2;
 }
 setInterval(function(){
- if(!sceneRef||!camRef||models.filter(Boolean).length<files.length)return;
- var cands=sceneRef.children.filter(function(o){
-   return humanSized(o)&&!o.userData.npcDone&&!o.userData.isPlayer;
+ var loaded=models.filter(Boolean).length;
+ credit.textContent="NPC vinish.dev | model: "+loaded+"/"+files.length+" | kandidat: "+candCount+" | terpasang: "+mixers.length;
+ if(!sceneRef||!camRef||loaded===0)return;
+ var all=[];
+ sceneRef.traverse(function(o){if(humanSized(o))all.push(o)});
+ var cands=all.filter(function(o){
+   if(o.userData.npcDone||o.userData.isPlayer)return false;
+   var p=o.parent;
+   while(p){if(all.indexOf(p)>=0)return false;p=p.parent}
+   return true;
  });
+ candCount=cands.length+mixers.length;
  if(!playerMarked&&cands.length){
    cands.sort(function(a,b){
      var pa=new THREE.Vector3(),pb=new THREE.Vector3();
