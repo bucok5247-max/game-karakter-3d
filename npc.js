@@ -1,6 +1,6 @@
 (function(){
-var files=["man-in-polo-shirt.glb","man-in-shorts-and-cap.glb","man-with-backpack.glb","older-man-in-cardigan.glb","woman-in-denim-jacket.glb","woman-in-tracksuit.glb"];
-var models=[],mixers=[],last=performance.now(),counter=0;
+var files=["man-in-polo-shirt.glb","man-with-backpack.glb","older-man-in-cardigan.glb","woman-in-denim-jacket.glb","woman-in-tracksuit.glb"];
+var models=[],mixers=[],last=performance.now(),counter=0,playerMarked=false;
 var credit=document.createElement("div");
 credit.textContent="NPC models: vinish.dev (CC BY 4.0)";
 credit.style.cssText="position:fixed;right:8px;bottom:8px;font-size:10px;color:#fff;opacity:.7;z-index:99;pointer-events:none";
@@ -16,7 +16,7 @@ THREE.WebGLRenderer.prototype.render=function(scene,camera){
  sceneRef=scene;camRef=camera;
  var now=performance.now(),dt=Math.min((now-last)/1000,.05);last=now;
  mixers.forEach(function(m){
-   var p=m.group.position;
+   var p=new THREE.Vector3();m.group.getWorldPosition(p);
    m.clone.visible=!camRef||p.distanceTo(camRef.position)<=60;
    if(!m.clone.visible)return;
    var sp=m.prev?Math.hypot(p.x-m.prev.x,p.z-m.prev.z)/Math.max(dt,.001):0;
@@ -46,11 +46,32 @@ function attach(g){
  var walk=find("walk"),idle=find("idle")||walk,run=find("run")||walk;
  if(walk)walk.play();
  mixers.push({group:g,clone:clone,mixer:mixer,walk:walk,idle:idle,run:run,current:walk,prev:null});
+ credit.textContent="NPC models: vinish.dev (CC BY 4.0) | terpasang: "+mixers.length;
+}
+function humanSized(o){
+ if(!o.isGroup||o.children.length<3)return false;
+ var box=new THREE.Box3().setFromObject(o);
+ var sx=box.max.x-box.min.x,sy=box.max.y-box.min.y,sz=box.max.z-box.min.z;
+ return sy>1.2&&sy<2.5&&sx<1.5&&sz<1.5&&box.min.y>-1&&box.min.y<1;
 }
 setInterval(function(){
- if(!sceneRef||models.filter(Boolean).length<files.length)return;
- sceneRef.traverse(function(o){
-   if(o.limb&&o.j&&o.s!==undefined&&!o.userData.npcDone)attach(o);
+ if(!sceneRef||!camRef||models.filter(Boolean).length<files.length)return;
+ var cands=sceneRef.children.filter(function(o){
+   return humanSized(o)&&!o.userData.npcDone&&!o.userData.isPlayer;
  });
+ if(!playerMarked&&cands.length){
+   cands.sort(function(a,b){
+     var pa=new THREE.Vector3(),pb=new THREE.Vector3();
+     a.getWorldPosition(pa);b.getWorldPosition(pb);
+     return pa.distanceTo(camRef.position)-pb.distanceTo(camRef.position);
+   });
+   var p0=new THREE.Vector3();cands[0].getWorldPosition(p0);
+   if(p0.distanceTo(camRef.position)<10){
+     cands[0].userData.isPlayer=true;
+     playerMarked=true;
+     cands.shift();
+   }
+ }
+ cands.forEach(attach);
 },1000);
 })();
